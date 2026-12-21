@@ -57,7 +57,7 @@ export async function publishIfMissing(
   publish: () => Promise<void>,
   request = fetch,
 ): Promise<void> {
-  const response = await request(`${registry}/${name.replace('/', '%2f')}?write=true`, {
+  const response = await request(`${registry}/${name.replaceAll('/', '%2f')}?write=true`, {
     redirect: 'error',
     signal: AbortSignal.timeout(60_000),
   });
