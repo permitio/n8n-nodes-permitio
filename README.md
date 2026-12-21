@@ -1,218 +1,137 @@
-![Banner image](https://user-images.githubusercontent.com/10284570/173569848-c624317f-42b1-45a6-ab09-f0ea3c247648.png)
+# Permit.io for n8n
 
-# n8n-nodes-permitio
+Use Permit in an n8n workflow to check a permission, look up a user's permissions or find
+people who can approve a request. The node sends each input item to your Permit
+[Policy Decision Point (PDP)][pdp] and returns its decision or lookup results.
 
-An n8n community node for integrating with [Permit.io](https://permit.io) authorization service.
-Permit is a fullstack, plug-and-play application-level authorization solution. This node allows you to check permissions, retrieve user permissions, and get authorized users directly within your n8n workflows.
+[Install the package][npm] · [Permit quickstart][quickstart] · [Example workflow][workflow] ·
+[Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-![ABAC Expense Approval System](/assets/permit-n8n-workflow.png)
+## Install and connect
 
-## Features
+The code in this checkout targets Node.js 24.11 or later in the 24.x line and Node.js 26 or
+later. Use a compatible n8n host that supports community packages. For an earlier version,
+check its [release notes](CHANGELOG.md) and the package requirements for that version.
 
-- **Check Permissions**: Verify if a user has permission to perform a specific action on a resource
-- **Get User Permissions**: Retrieve all permissions for a specific user across tenants and resources
-- **Get Authorized Users**: Find all users authorized to perform a specific action on a resource type
+1. In an n8n instance that allows community packages, install
+   `@permitio/n8n-nodes-permitio`. Use [n8n's installation guide][install] for your deployment.
+2. Add a **Permit** node to a workflow and create a **Permit API** credential.
+3. Paste the API key for your [Permit environment][dashboard] into **API Key**. Enter just
+   the key. The credential adds the bearer prefix.
+4. Set **PDP URL** to `https://cloudpdp.api.permit.io` or the base URL of your own PDP.
+   Save the credential and select it in the node.
 
-## Installation
+Use the final URL of a trusted PDP. The node sends your credential to this address, so keep the
+URL out of incoming workflow data. Use HTTPS across networks. Omit embedded credentials, query
+strings, fragments and endpoint names such as `/allowed`. The node disables redirects.
 
-**Install via n8n UI:**
+For a self-hosted PDP, check that the n8n worker can reach it. In separate containers,
+`localhost` refers to the worker's own container. Use a private service address on a shared
+network. You can keep the PDP off the public internet.
 
-1. In your n8n workflow editor, click the "+" to add a new node
-2. Search for "Permit" in the node search box
-3. Click on the Permit node in the search results
-4. Click "Install node" button in the Node details panel
-5. Wait for installation to complete
-6. The Permit node will now be available in your workflow
+## Check an expense submission
 
-**Package name:** `@permitio/n8n-nodes-permitio`
-![Installation Guide](./assets/permit-n8n-installation.gif)
+Suppose your Permit environment has an `expense` resource and a `submit` action. Configure a
+test user who can submit expenses and a second user who cannot. Add a **Manual Trigger**,
+connect **Permit**, then add an **If** node.
 
-For alternative installation methods, follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation.
+| Permit field | Example | Meaning |
+| --- | --- | --- |
+| Operation | `Check` | Evaluate one decision |
+| User | `employee-42` | The user's key in Permit |
+| Action | `submit` | The action to attempt |
+| Resource | `expense` | The resource type |
+| Tenant | `default` | The tenant that owns the expense |
+| Resource Key | `expense-184` | Optional instance key for a particular expense |
 
-## Credentials
+Run the workflow once for each user. An allowed decision can look like this.
 
-To use this node, you need to set up Permit.io API credentials in n8n.
+```json
+{ "allow": true }
+```
 
-**Prerequisites:**
+In the **If** node, use the Boolean expression `{{ $json.allow === true }}`. Connect only
+the true branch to the protected action. A denied decision has `allow: false`. If the PDP
+cannot be reached, the workflow should stop or take a separate error path. Never treat an
+error or missing decision as permission.
 
-- A [Permit.io account](https://app.permit.io)
-- Your Permit.io API key
+### Add attributes or relationships
 
-**Setting up credentials:**
-
-1. In n8n, go to the **Overview** tab in the left sidebar
-2. Click on the **Credentials** tab
-3. Click **"Add first credential"** (or **"Create credential"** if you have existing credentials)
-4. Search for **"Permit"** and select **"Permit API"**
-5. Fill in the required fields:
-   - **API Key**: Your Permit.io API key (found in Permit.io dashboard under Settings → API Keys)
-   - **PDP URL**: `https://cloudpdp.api.permit.io` (default for cloud PDP)
-
-**For ABAC and ReBAC policies:**
-
-- **Local PDP**: If running a self-hosted PDP container, you'll need to expose it publicly (e.g., using ngrok) and use that public URL
-- Example: `https://abc123.ngrok.io` instead of `http://localhost:7766`
-- This provides better performance and supports advanced policy types
-
-**Getting your API key:**
-
-1. Log into your [Permit.io dashboard](https://app.permit.io)
-2. Go to Settings → API Keys
-3. Copy your API key and paste it into the n8n credential configuration
-
-![Credentials Workflow](./assets/credentials-workflow.gif)
-
-**Note:** Keep your API key secure and never share it publicly.
-
-## Operations
-
-**Check**
-
-- Check if a user has permission to perform an action on a resource
-- Supports RBAC, ABAC, and ReBAC policies with automatic attribute extraction
-- Returns boolean permission result with detailed debug information
-
-_Configuration:_
-
-- **User:** `{{$node['Webhook'].json.body.employee_email}}`
-- **Action:** `submit`
-- **Resource:** `expense`
-- **Enable ABAC:** ✅ (automatically extracts `expense_amount`, `category`, etc.)
-
-_Response Sample:_
+For attribute-based access control (ABAC), turn on **Enable ABAC** in **Check**. The node
+reads the current input item's `body` and sends its fields as resource attributes. Here is an
+example item from a trusted step that has verified the employee and the expense.
 
 ```json
 {
-	"allow": true,
-	"decision": "2024-01-15T10:30:00Z",
-	"debug": {
-		"reason": "User john.employee can submit expense within $2000 limit"
-	}
+  "employeeKey": "employee-42",
+  "body": { "expense_amount": 1500, "category": "travel" }
 }
 ```
 
-**Get User Permissions**
+Set **User** to `{{ $json.employeeKey }}`. Use the attribute names and types defined by your
+policy. Build `body` from validated fields before running the node. A raw webhook payload can
+contain sensitive fields or let a caller claim a different identity or amount.
 
-- Get all permissions for a specific user
-- Filter by resource types
-- Optional ABAC support for dynamic permissions
+For relationship-based access control (ReBAC), set **Resource Key** to the identifier of the
+specific instance whose relationships Permit should evaluate. Keep the type in **Resource**.
 
-_Configuration:_
+## Look up permissions or approvers
 
-- **User:** `john.employee`
-- **Resource Types:** `expense,document`
-- **Enable ABAC:** ✅
+| Operation | Example inputs | PDP endpoint |
+| --- | --- | --- |
+| **Check** | `employee-42`, `submit`, `expense` | `POST /allowed` |
+| **Get User Permissions** | `employee-42`, `expense,document` | `POST /user-permissions` |
+| **Get Authorized Users** | `approve`, `expense`, `default` | `POST /authorized_users` |
 
-_Response Sample:_
+- **Get User Permissions** takes a user key. **Resource Types** accepts a comma-separated
+  filter. Leave it empty to omit the filter.
+- **Get Authorized Users** takes an action, resource type and tenant. **Resource Attributes
+  (JSON)** accepts an object like `{"expense_amount": 1500}`. Use `{}` for no attributes.
+- Both lookups have an **Enable ABAC** switch to request attribute-aware results from the PDP.
+  The authorized-users lookup reads attributes from its JSON field, independently of `body`.
 
-```json
-{
-	"permissions": [
-		{
-			"resource": "expense",
-			"action": "submit",
-			"allowed": true
-		}
-	]
-}
+The node keeps the PDP's object fields intact. A top-level array of objects produces one n8n
+item per object, each linked to its original input. An empty array produces no items. Nested
+results, such as a map of users, stay together. Inspect that map before routing an approval.
+
+By default an item error stops execution. If you enable continuation on error, a failed
+request produces an item with an `error` field. Route those items before processing results.
+Check the selected credential, network route and input types if a request fails.
+
+## Run the project locally
+
+The host n8n installation provides `n8n-workflow`. For development, use Node.js from `.nvmrc`
+and pnpm from `package.json`. Run these commands in the cloned repository.
+
+```sh
+pnpm audit --audit-level=moderate
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm test
+pnpm build
+pnpm test:consumer
 ```
 
-**Get Authorized Users**
+The tests use synthetic data and require no Permit credential. See [Contributing](CONTRIBUTING.md)
+for development checks and the release process.
 
-- Find all users who can perform a specific action on a resource
-- Useful for approval workflows and delegation
-- Returns list of authorized users with their roles and permissions
+For a package archive with GitHub build attestations, pass its local path to the GitHub CLI.
 
-_Configuration:_
-
-- **Action:** `approve`
-- **Resource Type:** `expense`
-- **Resource Attributes:** `{"expense_amount": 1500, "category": "Travel"}`
-- **Enable ABAC:** ✅
-
-_Response Sample:_
-
-```json
-[
-	{
-		"resource": "expense:*",
-		"tenant": "default",
-		"users": {
-			"taofeek2sure@gmail.com": [
-				{
-					"user": "taofeek2sure@gmail.com",
-					"tenant": "default",
-					"resource": "resourceset_all_5fexpenses",
-					"role": "userset_finance_5fteam"
-				}
-			]
-		}
-	}
-]
+```sh
+gh attestation verify ./node.tgz --repo permitio/n8n-nodes-permitio
 ```
-
-## Basic Usage Example
-
-![ABAC Expense Example](/assets/abac-expense-example.png)
-
-This example shows how to build an ABAC-powered expense approval workflow using the Permit node.
-
-**Scenario:** Employees submit expenses for approval. The system automatically determines if they can submit based on their spending limits, then routes to authorized approvers.
-
-**Workflow:**
-
-1. **Webhook** receives expense submission (`employee_email`, `expense_amount`, `category`)
-2. **Check Permission** with ABAC enabled - automatically extracts expense attributes
-3. **IF node** branches on approval/denial
-4. **TRUE path:** Get Authorized Users → Send Email to approver
-5. **FALSE path:** Return 403 error response
-
-**Result:**
-
-- Employee submitting $1500 (within $2000 limit) → Email sent to finance approver
-- Employee submitting $2500 (exceeds limit) → Access denied with detailed error
-
-This demonstrates how the Permit node enables complex authorization workflows with minimal configuration.
-
-## Compatibility
-
-- **Minimum n8n version**: 1.0+
-- **Node.js**: 20.15+ required
-- **Tested with**: n8n 1.111.0
 
 ## Resources
 
-- [n8n community nodes documentation](https://docs.n8n.io/integrations/#community-nodes)
-- [Permit.io Documentation](https://docs.permit.io/)
-- [Permit.io API Reference](https://api.permit.io/v2/redoc)
-- [Getting Started with Permit.io](https://docs.permit.io/quickstart/)
+[Permission checks][check] · [User permissions][permissions] · [Authorized users][users] ·
+[Report a bug][issues] · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE.md)
 
-**Authorization Models:**
-
-- [ABAC Guide - Building Your First ABAC Policy](https://docs.permit.io/how-to/build-policies/abac/building-abac-policy/)
-- [ReBAC Guide - What is ReBAC?](https://docs.permit.io/how-to/build-policies/rebac/overview/)
-- [Create a ReBAC Policy](https://docs.permit.io/overview/create-a-rebac-policy/)
-
-**Infrastructure & Deployment:**
-
-- [Terraform Provider Guide](https://docs.permit.io/integrations/infra-as-code/terraform-provider/)
-- [Self-Deployed PDP for ABAC/ReBAC](https://docs.permit.io/concepts/pdp/overview/)
-- [Running Local PDP Container](https://docs.permit.io/overview/connecting-your-app/)
-
-**API Methods:**
-
-- [Permit.check() - Permission Checking](https://docs.permit.io/how-to/enforce-permissions/check/)
-- [Get User Permissions API](https://docs.permit.io/how-to/enforce-permissions/user-permissions/)
-- [Get Authorized Users API](https://docs.permit.io/how-to/enforce-permissions/authorized-users/)
-
-## License
-
-[MIT](LICENSE.md)
-
-## Contributing
-
-Contributions are welcome! Please read our contributing guidelines and submit pull requests to our GitHub repository.
-
----
-
-Built with ❤️ for the n8n community
+[npm]: https://www.npmjs.com/package/@permitio/n8n-nodes-permitio
+[install]: https://docs.n8n.io/integrations/community-nodes/installation/
+[dashboard]: https://app.permit.io
+[quickstart]: https://docs.permit.io/quickstart/
+[pdp]: https://docs.permit.io/concepts/pdp/overview/
+[check]: https://docs.permit.io/how-to/enforce-permissions/check/
+[permissions]: https://docs.permit.io/how-to/enforce-permissions/user-permissions/
+[users]: https://docs.permit.io/how-to/enforce-permissions/authorized-users/
+[workflow]: https://github.com/permitio/n8n-nodes-permitio/blob/main/assets/permit-n8n-workflow.png
+[issues]: https://github.com/permitio/n8n-nodes-permitio/issues
