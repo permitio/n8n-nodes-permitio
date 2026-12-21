@@ -1,54 +1,77 @@
 {
-	"name": "@permitio/n8n-nodes-permitio",
-	"version": "0.2.3",
-	"description": "n8n node for Permit.io authorization service",
-	"keywords": [
-		"n8n-community-node-package"
-	],
-	"author": {
-		"name": "Permit.io",
-		"email": "dev@permit.io",
-		"url": "https://permit.io"
-	},
-	"license": "MIT",
-	"homepage": "https://github.com/permitio/n8n-nodes-permitio",
-	"repository": {
-		"type": "git",
-		"url": "https://github.com/permitio/n8n-nodes-permitio.git"
-	},
-	"engines": {
-		"node": ">=20.15"
-	},
-	"main": "index.js",
-	"scripts": {
-		"build": "npx rimraf dist && tsc && gulp build:icons",
-		"dev": "tsc --watch",
-		"format": "prettier nodes credentials --write",
-		"lint": "eslint nodes credentials package.json",
-		"lintfix": "eslint nodes credentials package.json --fix",
-		"prepublishOnly": "npm run build && npm run lint -c .eslintrc.prepublish.js nodes credentials package.json"
-	},
-	"files": [
-		"dist"
-	],
-	"n8n": {
-		"n8nNodesApiVersion": 1,
-		"credentials": [
-			"dist/credentials/PermitApi.credentials.js"
-		],
-		"nodes": [
-			"dist/nodes/Permit/Permit.node.js"
-		]
-	},
-	"devDependencies": {
-		"@typescript-eslint/parser": "~8.32.0",
-		"eslint": "^8.57.0",
-		"eslint-plugin-n8n-nodes-base": "^1.16.3",
-		"gulp": "^5.0.0",
-		"prettier": "^3.5.3",
-		"typescript": "^5.8.2"
-	},
-	"peerDependencies": {
-		"n8n-workflow": "*"
-	}
+  "name": "@permitio/n8n-nodes-permitio",
+  "version": "0.2.3",
+  "description": "n8n node for Permit.io authorization service",
+  "keywords": [
+    "n8n-community-node-package"
+  ],
+  "homepage": "https://github.com/permitio/n8n-nodes-permitio",
+  "license": "MIT",
+  "author": {
+    "name": "Permit.io",
+    "email": "dev@permit.io",
+    "url": "https://permit.io"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/permitio/n8n-nodes-permitio.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "./dist/nodes/Permit/Permit.node.js",
+  "types": "./dist/nodes/Permit/Permit.node.d.ts",
+  "imports": {
+    "#nodes/*": "./nodes/*.ts",
+    "#credentials/*": "./credentials/*.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown --fail-on-warn",
+    "dev": "tsdown --watch",
+    "format": "oxfmt --write nodes credentials test *.ts *.json .ox* pnpm-workspace.yaml",
+    "format:check": "oxfmt --check nodes credentials test *.ts *.json .ox* pnpm-workspace.yaml",
+    "lint": "oxlint --deny-warnings nodes credentials test *.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage",
+    "test:consumer": "node test/consumer.mjs"
+  },
+  "devDependencies": {
+    "@j178/prek": "0.6.1",
+    "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "n8n-workflow": "3.6.1",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "tsdown": "0.23.10",
+    "typescript": "7.0.2",
+    "vite": "8.4.3",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "peerDependenciesMeta": {
+    "n8n-workflow": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": "^24.11.0 || >=26.0.0"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/PermitApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Permit/Permit.node.js"
+    ]
+  }
 }

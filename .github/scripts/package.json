@@ -1,0 +1,8 @@
+{
+  "name": "n8n-nodes-permitio-ci",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#scripts/*": "./*.ts"
+  }
+}
