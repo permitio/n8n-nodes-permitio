@@ -1,5 +1,11 @@
 # Permit.io for n8n
 
+> [!IMPORTANT]
+> **This repository has moved to [permitio/integrations](https://github.com/permitio/integrations/tree/main/n8n-nodes-permitio).** It is archived and gets no
+> more updates. The package is still called `@permitio/n8n-nodes-permitio`, and new versions are released from the
+> `n8n-nodes-permitio` folder there. Open issues and pull requests in
+> [permitio/integrations](https://github.com/permitio/integrations).
+
 Use Permit in an n8n workflow to check a permission, look up a user's permissions or find
 people who can approve a request. The node sends each input item to your Permit
 [Policy Decision Point (PDP)][pdp] and returns its decision or lookup results.
