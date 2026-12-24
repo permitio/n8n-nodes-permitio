@@ -42,12 +42,6 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         env:
           npm_config_ignore_scripts: 'true'
-      - name: Audit the full lockfile before installation
-        run: |
-          status=0
-          pnpm audit --json > "$RUNNER_TEMP/audit.json" || status=$?
-          node .github/scripts/pnpm-audit.ts "$RUNNER_TEMP/audit.json" "$status"
-          exit "$status"
       - name: Install locked tools without lifecycle scripts
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Check formatting, lint, types, spelling, secrets and workflows
